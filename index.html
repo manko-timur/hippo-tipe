@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hippo Jungle Tap</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #fff8e7;
+      background-color: #081c15;
+    }
+
+    /* Переливающийся градиентный фон из оттенков зеленого */
+    .jungle-gradient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        135deg,
+        #081c15 0%,
+        #1b4332 24%,
+        #2d6a4f 48%,
+        #40916c 72%,
+        #1b4332 100%
+      );
+      background-size: 320% 320%;
+      animation: jungleShift 11s ease-in-out infinite alternate;
+    }
+
+    .jungle-gradient-bg::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(149, 213, 178, 0.16) 0, transparent 35%),
+        radial-gradient(circle at 80% 75%, rgba(82, 183, 136, 0.18) 0, transparent 40%);
+    }
+
+    @keyframes jungleShift {
+      0% {
+        background-position: 0% 20%;
+      }
+      50% {
+        background-position: 100% 60%;
+      }
+      100% {
+        background-position: 30% 100%;
+      }
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 14px;
+      border: 6px solid #52b788;
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Верхняя панель: бамбуковый счетчик и подсказка по биндам */
+    .top-bar {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 2;
+    }
+
+    .bamboo-score {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 24px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #ddb892 0%, #b08968 52%, #7f5539 100%);
+      border: 3px solid #4a2c18;
+      box-shadow: 0 5px 0 #361f10, 0 10px 20px rgba(0, 0, 0, 0.45);
+      font-size: 28px;
+      font-weight: 800;
+      text-shadow: 0 2px 0 #361f10;
+    }
+
+    .bamboo-joint {
+      display: inline-block;
+      width: 4px;
+      height: 22px;
+      border-radius: 2px;
+      background: rgba(54, 31, 16, 0.45);
+    }
+
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .status-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(8, 28, 21, 0.62);
+      border: 1px solid rgba(149, 213, 178, 0.45);
+      color: #d8f3dc;
+    }
+
+    /* Игровая зона */
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Кнопка-бегемот */
+    .hippo-btn {
+      position: relative;
+      width: 205px;
+      height: 205px;
+      border-radius: 50%;
+      border: 4px solid #95d5b2;
+      background: radial-gradient(circle at 35% 30%, rgba(183, 228, 199, 0.35), rgba(45, 106, 79, 0.2) 70%);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      outline: none;
+      transition: transform 85ms cubic-bezier(0.22, 1, 0.36, 1),
+                  filter 85ms ease,
+                  box-shadow 85ms ease;
+    }
+
+    .hippo-btn.is-tapped {
+      transform: scale(1.13);
+      filter: brightness(1.28) drop-shadow(0 0 14px rgba(255, 243, 176, 0.85));
+      box-shadow: 0 0 28px rgba(183, 228, 199, 0.9), 0 0 55px rgba(82, 183, 136, 0.7);
+    }
+
+    .hippo-emoji {
+      font-size: 120px;
+      line-height: 1;
+      pointer-events: none;
+      transform: translateY(4px);
+    }
+
+    /* Всплывающее +1 */
+    .plus-one {
+      position: fixed;
+      font-size: 28px;
+      font-weight: 900;
+      color: #ffd166;
+      text-shadow: 0 2px 0 #5c3a00, 0 4px 10px rgba(0, 0, 0, 0.5);
+      pointer-events: none;
+      z-index: 20;
+      transform: translate(-50%, -50%);
+      animation: popUp 550ms ease-out forwards;
+    }
+
+    @keyframes popUp {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(0.95);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -125px) scale(1.2);
+      }
+    }
+
+    /* Нижняя панель с 3 кнопками (Джунгли, Скины, Бинды) */
+    .bottom-nav {
+      width: 100%;
+      max-width: 440px;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 1fr;
+      gap: 8px;
+      z-index: 2;
+    }
+
+    .bamboo-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #c69c6d 0%, #8c6239 100%);
+      border: 2px solid #4a2c18;
+      box-shadow: 0 4px 0 #361f10;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nav-btn {
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #e6b87d 0%, #b57c3e 100%);
+      border: 2px solid #4a2c18;
+      box-shadow: 0 4px 0 #361f10;
+      color: #fff8e7;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 80ms ease, filter 80ms ease;
+    }
+
+    .nav-btn:active {
+      transform: translateY(2px);
+      filter: brightness(1.1);
+    }
+
+    /* Модальные окна */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(4, 15, 11, 0.78);
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .bamboo-card {
+      width: 100%;
+      max-width: 430px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      border-radius: 20px;
+      padding: 16px;
+      background: linear-gradient(180deg, #244b3a 0%, #142c22 100%);
+      border: 4px solid #b08968;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 2px solid rgba(221, 184, 146, 0.35);
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 800;
+      color: #ffd166;
+      text-shadow: 0 2px 0 #2b180a;
+    }
+
+    .modal-close-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 2px solid #4a2c18;
+      background: linear-gradient(180deg, #c69c6d 0%, #7f5539 100%);
+      color: #fff8e7;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Магазин скинов */
+    .shop-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 2px;
+    }
+
+    .skin-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: linear-gradient(90deg, rgba(176, 137, 104, 0.22) 0%, rgba(127, 85, 57, 0.28) 100%);
+      border: 2px solid rgba(221, 184, 146, 0.45);
+    }
+
+    .skin-item.is-equipped {
+      border-color: #95d5b2;
+      background: rgba(82, 183, 136, 0.22);
+    }
+
+    .skin-preview {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: rgba(8, 28, 21, 0.55);
+      border: 2px solid rgba(149, 213, 178, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      flex-shrink: 0;
+    }
+
+    .skin-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .skin-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: #fff8e7;
+    }
+
+    .skin-desc {
+      font-size: 12px;
+      color: #b7e4c7;
+      margin-top: 2px;
+    }
+
+    .skin-action-btn {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 2px solid #4a2c18;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-buy {
+      background: linear-gradient(180deg, #ffd166 0%, #e09f3e 100%);
+      color: #2f1a06;
+    }
+
+    .btn-buy:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-equip {
+      background: linear-gradient(180deg, #74c69d 0%, #40916c 100%);
+      color: #071b13;
+    }
+
+    .btn-equipped {
+      background: linear-gradient(180deg, #b08968 0%, #7f5539 100%);
+      color: #fff8e7;
+      cursor: default;
+    }
+
+    /* Бинды на клики (максимум 2 клавиши) */
+    .binds-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .binds-hint {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #d8f3dc;
+      background: rgba(8, 28, 21, 0.45);
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(149, 213, 178, 0.35);
+    }
+
+    .bind-slot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(176, 137, 104, 0.18);
+      border: 2px solid rgba(221, 184, 146, 0.45);
+    }
+
+    .bind-slot-label {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff8e7;
+    }
+
+    .bind-slot-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bind-key-btn {
+      min-width: 112px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 2px solid #4a2c18;
+      background: linear-gradient(180deg, #ddb892 0%, #9c6644 100%);
+      color: #fff8e7;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 80ms ease, filter 80ms ease;
+    }
+
+    .bind-key-btn.is-listening {
+      background: linear-gradient(180deg, #ffd166 0%, #e09f3e 100%);
+      color: #2f1a06;
+      animation: pulseBind 0.9s infinite alternate;
+    }
+
+    @keyframes pulseBind {
+      from { transform: scale(1); }
+      to { transform: scale(1.04); }
+    }
+
+    .bind-clear-btn {
+      padding: 8px 9px;
+      border-radius: 10px;
+      border: 2px solid #4a2c18;
+      background: rgba(8, 28, 21, 0.65);
+      color: #ffd166;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .modal-toast {
+      margin-top: 10px;
+      min-height: 20px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffd166;
+    }
+  </style>
+</head>
+<body>
+  <div class="jungle-gradient-bg" aria-hidden="true"></div>
+
+  <div class="app">
+    <div class="top-bar">
+      <div class="bamboo-score" aria-live="polite">
+        <span>🪙</span>
+        <span class="bamboo-joint"></span>
+        <span id="coins">0</span>
+      </div>
+      <div class="status-row">
+        <div class="status-pill" id="activeSkinBadge">Скин: Джунглевый бегемот</div>
+        <div class="status-pill" id="activeBindsBadge">Клики: ЛКМ</div>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <button type="button" class="hippo-btn" id="hippoBtn" aria-label="Тапнуть бегемота">
+        <span class="hippo-emoji" id="hippoEmoji">🦛</span>
+      </button>
+    </div>
+
+    <!-- 3 кнопки внизу: инфо-плашка, магазин скинов и бинды -->
+    <div class="bottom-nav">
+      <div class="bamboo-bar">🌿 ДЖУНГЛИ • СПИДРАН 🌿</div>
+      <button type="button" class="nav-btn" id="openShopBtn">🛒 Скины</button>
+      <button type="button" class="nav-btn" id="openBindsBtn">⌨️ Бинды</button>
+    </div>
+  </div>
+
+  <!-- Модальное окно магазина скинов -->
+  <div class="modal-backdrop" id="shopModal" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+    <div class="bamboo-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="shopTitle">🎋 Бамбуковый магазин скинов</h2>
+        <button type="button" class="modal-close-btn" id="closeShopBtn" aria-label="Закрыть магазин">✕</button>
+      </div>
+      <div class="shop-list" id="shopList"></div>
+      <div class="modal-toast" id="shopToast"></div>
+    </div>
+  </div>
+
+  <!-- Модальное окно биндов на клики (максимум 2 клавиши) -->
+  <div class="modal-backdrop" id="bindsModal" role="dialog" aria-modal="true" aria-labelledby="bindsTitle">
+    <div class="bamboo-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="bindsTitle">⚡ Бинды клика (макс. 2)</h2>
+        <button type="button" class="modal-close-btn" id="closeBindsBtn" aria-label="Закрыть бинды">✕</button>
+      </div>
+
+      <div class="binds-box">
+        <p class="binds-hint">
+          Нажми на слот бинда, а затем на <b>любую клавишу клавиатуры</b> — бинд сразу сменится.
+          Изначально активен <b>ЛКМ</b>. Можно использовать до 2 клавиш для быстрого чередования при спидране.
+        </p>
+
+        <!-- Слот 1: по умолчанию ЛКМ -->
+        <div class="bind-slot">
+          <span class="bind-slot-label">Слот 1</span>
+          <div class="bind-slot-controls">
+            <button type="button" class="bind-key-btn" id="bindSlot1Btn" data-slot="0">ЛКМ</button>
+            <button type="button" class="bind-clear-btn" id="resetSlot1Btn" title="Вернуть ЛКМ">ЛКМ</button>
+          </div>
+        </div>
+
+        <!-- Слот 2: вторая клавиша для спидрана -->
+        <div class="bind-slot">
+          <span class="bind-slot-label">Слот 2</span>
+          <div class="bind-slot-controls">
+            <button type="button" class="bind-key-btn" id="bindSlot2Btn" data-slot="1">Не задано</button>
+            <button type="button" class="bind-clear-btn" id="clearSlot2Btn" title="Очистить слот">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-toast" id="bindsToast"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+        } catch (e) {}
+      }
+
+      const SKINS = [
+        { id: "jungle_hippo", name: "Джунглевый бегемот", desc: "Классический житель тропиков", emoji: "🦛", price: 0 },
+        { id: "sprout_hippo", name: "Бамбуковый росток", desc: "Любит свежие побеги", emoji: "🌱", price: 25 },
+        { id: "tropical_frog", name: "Болотный приятель", desc: "Мастер маскировки в листве", emoji: "🐸", price: 100 },
+        { id: "golden_croc", name: "Золотой страж", desc: "Охраняет древние руины", emoji: "🐊", price: 250 },
+        { id: "jungle_king", name: "Король чащи", desc: "Самый грозный в джунглях", emoji: "🦁", price: 600 },
+        { id: "dragon_legend", name: "Древний дракон", desc: "Легенда глубоких джунглей", emoji: "🐉", price: 1500 }
+      ];
+
+      const STORAGE_KEYS = {
+        coins: "hippo_jungle_coins",
+        ownedSkins: "hippo_owned_skins",
+        equippedSkin: "hippo_equipped_skin",
+        keyBinds: "hippo_key_binds_v1"
+      };
+
+      const hippoBtn = document.getElementById("hippoBtn");
+      const hippoEmojiEl = document.getElementById("hippoEmoji");
+      const coinsEl = document.getElementById("coins");
+      const activeSkinBadgeEl = document.getElementById("activeSkinBadge");
+      const activeBindsBadgeEl = document.getElementById("activeBindsBadge");
+
+      const shopModal = document.getElementById("shopModal");
+      const openShopBtn = document.getElementById("openShopBtn");
+      const closeShopBtn = document.getElementById("closeShopBtn");
+      const shopListEl = document.getElementById("shopList");
+      const shopToastEl = document.getElementById("shopToast");
+
+      const bindsModal = document.getElementById("bindsModal");
+      const openBindsBtn = document.getElementById("openBindsBtn");
+      const closeBindsBtn = document.getElementById("closeBindsBtn");
+      const bindSlot1Btn = document.getElementById("bindSlot1Btn");
+      const bindSlot2Btn = document.getElementById("bindSlot2Btn");
+      const resetSlot1Btn = document.getElementById("resetSlot1Btn");
+      const clearSlot2Btn = document.getElementById("clearSlot2Btn");
+      const bindsToastEl = document.getElementById("bindsToast");
+
+      function safeGetItem(key) {
+        try {
+          return localStorage.getItem(key);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function safeSetItem(key, value) {
+        try {
+          localStorage.setItem(key, value);
+        } catch (e) {}
+      }
+
+      // --- Монеты ---
+      let coins = 0;
+      const savedCoins = safeGetItem(STORAGE_KEYS.coins);
+      if (savedCoins !== null) {
+        const parsed = parseInt(savedCoins, 10);
+        if (!Number.isNaN(parsed) && parsed >= 0) {
+          coins = parsed;
+        }
+      }
+
+      // --- Скины ---
+      let ownedSkins = ["jungle_hippo"];
+      const savedOwned = safeGetItem(STORAGE_KEYS.ownedSkins);
+      if (savedOwned) {
+        try {
+          const parsedOwned = JSON.parse(savedOwned);
+          if (Array.isArray(parsedOwned) && parsedOwned.length > 0) {
+            const validIds = parsedOwned.filter((id) => SKINS.some((s) => s.id === id));
+            if (validIds.length > 0) {
+              ownedSkins = Array.from(new Set(["jungle_hippo", ...validIds]));
+            }
+          }
+        } catch (e) {}
+      }
+
+      let equippedSkinId = safeGetItem(STORAGE_KEYS.equippedSkin) || "jungle_hippo";
+      if (!ownedSkins.includes(equippedSkinId)) {
+        equippedSkinId = "jungle_hippo";
+      }
+
+      // --- Бинды на клики (максимум 2 слота; по умолчанию Слот 1 = "LMB", Слот 2 = null) ---
+      // Значение слота: "LMB" (левая кнопка мыши), null (не задано) или строка event.code (например "KeyZ", "Space", "KeyX")
+      let keyBinds = ["LMB", null];
+      const savedBinds = safeGetItem(STORAGE_KEYS.keyBinds);
+      if (savedBinds) {
+        try {
+          const parsedBinds = JSON.parse(savedBinds);
+          if (Array.isArray(parsedBinds) && parsedBinds.length === 2) {
+            const s0 = parsedBinds[0] === "LMB" || typeof parsedBinds[0] === "string" ? parsedBinds[0] : "LMB";
+            const s1 = parsedBinds[1] === "LMB" || typeof parsedBinds[1] === "string" ? parsedBinds[1] : null;
+            keyBinds = [s0, s1 === s0 ? null : s1];
+          }
+        } catch (e) {}
+      }
+
+      let listeningSlotIndex = null;
+
+      function formatBindLabel(codeOrMouse) {
+        if (!codeOrMouse) return "Не задано";
+        if (codeOrMouse === "LMB") return "ЛКМ";
+        if (codeOrMouse === "Space") return "SPACE";
+        if (codeOrMouse.startsWith("Key")) return codeOrMouse.slice(3).toUpperCase();
+        if (codeOrMouse.startsWith("Digit")) return codeOrMouse.slice(5);
+        return codeOrMouse.toUpperCase();
+      }
+
+      function isMouseEnabled() {
+        return keyBinds.includes("LMB");
+      }
+
+      function updateBindsUI() {
+        safeSetItem(STORAGE_KEYS.keyBinds, JSON.stringify(keyBinds));
+
+        bindSlot1Btn.textContent = listeningSlotIndex === 0 ? "Нажми клавишу..." : formatBindLabel(keyBinds[0]);
+        bindSlot2Btn.textContent = listeningSlotIndex === 1 ? "Нажми клавишу..." : formatBindLabel(keyBinds[1]);
+
+        bindSlot1Btn.classList.toggle("is-listening", listeningSlotIndex === 0);
+        bindSlot2Btn.classList.toggle("is-listening", listeningSlotIndex === 1);
+
+        const activeLabels = keyBinds.filter(Boolean).map(formatBindLabel);
+        activeBindsBadgeEl.textContent = "Клики: " + (activeLabels.length ? activeLabels.join(" + ") : "Выкл");
+      }
+
+      function setBindsToast(msg) {
+        bindsToastEl.textContent = msg;
+      }
+
+      function startListeningSlot(slotIndex) {
+        listeningSlotIndex = slotIndex;
+        updateBindsUI();
+        setBindsToast("Нажми любую клавишу на клавиатуре (Esc — отмена)");
+      }
+
+      bindSlot1Btn.addEventListener("click", () => startListeningSlot(0));
+      bindSlot2Btn.addEventListener("click", () => startListeningSlot(1));
+
+      resetSlot1Btn.addEventListener("click", () => {
+        listeningSlotIndex = null;
+        keyBinds[0] = "LMB";
+        if (keyBinds[1] === "LMB") keyBinds[1] = null;
+        updateBindsUI();
+        setBindsToast("Слот 1 возвращён на ЛКМ");
+      });
+
+      clearSlot2Btn.addEventListener("click", () => {
+        if (listeningSlotIndex === 1) listeningSlotIndex = null;
+        keyBinds[1] = null;
+        updateBindsUI();
+        setBindsToast("Слот 2 очищен");
+      });
+
+      // --- Обновление монет и скинов ---
+      function getEquippedSkin() {
+        return SKINS.find((s) => s.id === equippedSkinId) || SKINS[0];
+      }
+
+      function updateCoinsUI() {
+        coinsEl.textContent = String(coins);
+        safeSetItem(STORAGE_KEYS.coins, String(coins));
+      }
+
+      function updateEquippedSkinUI() {
+        const skin = getEquippedSkin();
+        hippoEmojiEl.textContent = skin.emoji;
+        activeSkinBadgeEl.textContent = "Скин: " + skin.name;
+        safeSetItem(STORAGE_KEYS.equippedSkin, skin.id);
+      }
+
+      function showShopToast(msg) {
+        shopToastEl.textContent = msg;
+      }
+
+      function renderShop() {
+        shopListEl.innerHTML = "";
+
+        SKINS.forEach((skin) => {
+          const isOwned = ownedSkins.includes(skin.id);
+          const isEquipped = equippedSkinId === skin.id;
+          const canAfford = coins >= skin.price;
+
+          const row = document.createElement("div");
+          row.className = "skin-item" + (isEquipped ? " is-equipped" : "");
+
+          const preview = document.createElement("div");
+          preview.className = "skin-preview";
+          preview.textContent = skin.emoji;
+
+          const info = document.createElement("div");
+          info.className = "skin-info";
+
+          const nameEl = document.createElement("div");
+          nameEl.className = "skin-name";
+          nameEl.textContent = skin.name;
+
+          const descEl = document.createElement("div");
+          descEl.className = "skin-desc";
+          descEl.textContent = isOwned ? skin.desc : skin.desc + " • Цена: " + skin.price + " 🪙";
+
+          info.appendChild(nameEl);
+          info.appendChild(descEl);
+
+          const actionBtn = document.createElement("button");
+          actionBtn.type = "button";
+          actionBtn.className = "skin-action-btn";
+
+          if (isEquipped) {
+            actionBtn.classList.add("btn-equipped");
+            actionBtn.textContent = "Надет";
+            actionBtn.disabled = true;
+          } else if (isOwned) {
+            actionBtn.classList.add("btn-equip");
+            actionBtn.textContent = "Надеть";
+            actionBtn.addEventListener("click", () => {
+              equippedSkinId = skin.id;
+              updateEquippedSkinUI();
+              renderShop();
+              showShopToast("Надет скин «" + skin.name + "»!");
+            });
+          } else {
+            actionBtn.classList.add("btn-buy");
+            actionBtn.textContent = "Купить (" + skin.price + ")";
+            actionBtn.disabled = !canAfford;
+            actionBtn.addEventListener("click", () => {
+              if (coins < skin.price || ownedSkins.includes(skin.id)) return;
+              coins -= skin.price;
+              ownedSkins.push(skin.id);
+              equippedSkinId = skin.id;
+
+              updateCoinsUI();
+              safeSetItem(STORAGE_KEYS.ownedSkins, JSON.stringify(ownedSkins));
+              updateEquippedSkinUI();
+              renderShop();
+              showShopToast("Куплен скин «" + skin.name + "»!");
+            });
+          }
+
+          row.appendChild(preview);
+          row.appendChild(info);
+          row.appendChild(actionBtn);
+          shopListEl.appendChild(row);
+        });
+      }
+
+      function openShop() {
+        listeningSlotIndex = null;
+        updateBindsUI();
+        showShopToast("");
+        renderShop();
+        shopModal.classList.add("is-open");
+      }
+
+      function closeShop() {
+        shopModal.classList.remove("is-open");
+      }
+
+      function openBinds() {
+        setBindsToast("");
+        updateBindsUI();
+        bindsModal.classList.add("is-open");
+      }
+
+      function closeBinds() {
+        listeningSlotIndex = null;
+        updateBindsUI();
+        bindsModal.classList.remove("is-open");
+      }
+
+      openShopBtn.addEventListener("click", openShop);
+      closeShopBtn.addEventListener("click", closeShop);
+      shopModal.addEventListener("click", (event) => {
+        if (event.target === shopModal) closeShop();
+      });
+
+      openBindsBtn.addEventListener("click", openBinds);
+      closeBindsBtn.addEventListener("click", closeBinds);
+      bindsModal.addEventListener("click", (event) => {
+        if (event.target === bindsModal) closeBinds();
+      });
+
+      // --- Логика тапа ---
+      let tapTimer = null;
+
+      function spawnPlusOne(x, y) {
+        const el = document.createElement("div");
+        el.className = "plus-one";
+        el.textContent = "+1";
+        el.style.left = x + "px";
+        el.style.top = y + "px";
+        document.body.appendChild(el);
+
+        setTimeout(() => {
+          el.remove();
+        }, 560);
+      }
+
+      function triggerTapAnimation() {
+        hippoBtn.classList.remove("is-tapped");
+        void hippoBtn.offsetWidth;
+        hippoBtn.classList.add("is-tapped");
+
+        clearTimeout(tapTimer);
+        tapTimer = setTimeout(() => {
+          hippoBtn.classList.remove("is-tapped");
+        }, 90);
+      }
+
+      function handleTap(clientX, clientY) {
+        coins += 1;
+        updateCoinsUI();
+
+        if (tg && tg.HapticFeedback && typeof tg.HapticFeedback.impactOccurred === "function") {
+          try {
+            tg.HapticFeedback.impactOccurred("light");
+          } catch (e) {}
+        }
+
+        triggerTapAnimation();
+
+        const rect = hippoBtn.getBoundingClientRect();
+        const x = typeof clientX === "number" && clientX > 0 ? clientX : rect.left + rect.width / 2;
+        const y = typeof clientY === "number" && clientY > 0 ? clientY : rect.top + rect.height / 2;
+        spawnPlusOne(x, y);
+      }
+
+      // Клик/тап по бегемоту работает, если в биндах задан ЛКМ
+      hippoBtn.addEventListener("pointerdown", function (event) {
+        event.preventDefault();
+        if (!isMouseEnabled()) return;
+        handleTap(event.clientX, event.clientY);
+      });
+
+      // Обработка нажатий клавиатуры: либо смена бинда, либо спидран-клик
+      const IGNORED_BIND_CODES = new Set([
+        "ShiftLeft", "ShiftRight", "ControlLeft", "ControlRight",
+        "AltLeft", "AltRight", "MetaLeft", "MetaRight"
+      ]);
+
+      window.addEventListener("keydown", function (event) {
+        // 1. Если открыт диалог биндов и выбран слот — переназначаем на нажатую клавишу
+        if (listeningSlotIndex !== null) {
+          event.preventDefault();
+
+          if (event.code === "Escape") {
+            listeningSlotIndex = null;
+            updateBindsUI();
+            setBindsToast("Назначение отменено");
+            return;
+          }
+
+          if (IGNORED_BIND_CODES.has(event.code)) {
+            setBindsToast("Выбери обычную клавишу (букву, цифру, Space и т.д.)");
+            return;
+          }
+
+          const otherSlot = listeningSlotIndex === 0 ? 1 : 0;
+          if (keyBinds[otherSlot] === event.code) {
+            keyBinds[otherSlot] = null;
+          }
+
+          keyBinds[listeningSlotIndex] = event.code;
+          const assignedLabel = formatBindLabel(event.code);
+          listeningSlotIndex = null;
+          updateBindsUI();
+          setBindsToast("Бинд изменён на «" + assignedLabel + "»!");
+          return;
+        }
+
+        // 2. Закрытие открытых модальных окон по Escape
+        if (event.code === "Escape") {
+          if (bindsModal.classList.contains("is-open")) {
+            closeBinds();
+            return;
+          }
+          if (shopModal.classList.contains("is-open")) {
+            closeShop();
+            return;
+          }
+        }
+
+        // 3. Не засчитываем клики с клавиатуры, пока открыты модалки
+        if (bindsModal.classList.contains("is-open") || shopModal.classList.contains("is-open")) {
+          return;
+        }
+
+        // 4. Защита от автоповтора при зажатии клавиши
+        if (event.repeat) return;
+
+        // 5. Проверка совпадения с одним из двух биндов
+        if (keyBinds.includes(event.code)) {
+          if (event.code === "Space") {
+            event.preventDefault();
+          }
+          const rect = hippoBtn.getBoundingClientRect();
+          handleTap(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        }
+      });
+
+      // Инициализация UI
+      updateCoinsUI();
+      updateEquippedSkinUI();
+      updateBindsUI();
+    })();
+  </script>
+</body>
+</html>
